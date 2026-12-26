@@ -357,7 +357,7 @@ def get_cost_saving_opportunities(
     )
 
 
-def update_suggestion_status(suggestion_id: int, new_status: str) -> bool:
+def update_suggestion_status(suggestion_id: int, new_status: str, location_id: int) -> bool:
     valid_statuses = ['pending', 'accepted', 'rejected', 'implemented']
     if new_status not in valid_statuses:
         raise PredictionStorageError(f"Invalid status: {new_status}")
@@ -366,8 +366,8 @@ def update_suggestion_status(suggestion_id: int, new_status: str) -> bool:
         conn = get_conn()
         cur = conn.cursor()
         cur.execute(
-            "UPDATE pm_optimization_suggestions SET status = %s WHERE id = %s",
-            (new_status, suggestion_id)
+            "UPDATE pm_optimization_suggestions SET status = %s WHERE id = %s AND location_id = %s",
+            (new_status, suggestion_id, location_id)
         )
         rows_affected = cur.rowcount
         conn.commit()

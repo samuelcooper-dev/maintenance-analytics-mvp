@@ -15,6 +15,7 @@ from fastapi.responses import Response
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel
 
+from .access import current_location as _current_location
 from .auth import decode_token, get_user_locations
 from .prediction_storage import (
     retrieve_failure_predictions,
@@ -51,26 +52,17 @@ RISK_BG = {
 IMPACT_COLORS = {"High": "#ef4444", "Medium": "#f59e0b", "Low": "#10b981"}
 
 
-def _current_location(credentials: HTTPAuthorizationCredentials = Depends(bearer)) -> int:
-    payload = decode_token(credentials.credentials)
-    if not payload:
-        raise HTTPException(401, "Invalid or expired token")
-    user_id = int(payload["sub"])
-    locs = get_user_locations(user_id)
-    if not locs:
-        raise HTTPException(400, "No locations found for this user")
-    return locs[0]["id"]
-
-
 def _get_org_name(location_id: int) -> str:
     """Return the org name for a location, slugified for use in filenames."""
     from .auth import _get_conn
     import re
     conn = _get_conn()
-    row = conn.execute(
-        "SELECT o.name FROM orgs o JOIN locations l ON l.org_id = o.id WHERE l.id = ?",
+    cur = conn.cursor()
+    cur.execute(
+        "SELECT o.name FROM orgs o JOIN locations l ON l.org_id = o.id WHERE l.id = %s",
         (location_id,)
-    ).fetchone()
+    )
+    row = cur.fetchone()
     conn.close()
     name = row["name"] if row else "org"
     slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
@@ -120,7 +112,11 @@ def _fmt_savings(val) -> str:
     return f"${float(val):,.0f}"
 
 def _apply_date_filter(df, date_col: str, days: Optional[int]):
-    if days and date_col in df.columns:
+    if date_col not in df.columns:
+        return df
+    # The database returns date objects; the filter and the renderers expect ISO strings
+    df = df.assign(**{date_col: df[date_col].astype(str)})
+    if days:
         cutoff = (datetime.now() - timedelta(days=days)).strftime("%Y-%m-%d")
         df = df[df[date_col] >= cutoff]
     return df

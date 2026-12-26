@@ -11,6 +11,7 @@ Frontend sends location_id to specify which location to configure.
 from fastapi import APIRouter, HTTPException, Depends, Query, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel
+from .access import current_user as _current_user_id, resolve_location as _resolve_location
 from .ratelimit import limiter
 
 from .auth import (
@@ -38,25 +39,6 @@ from .api_alerts import check_and_fire_alerts
 
 router = APIRouter(prefix="/settings", tags=["Settings"])
 bearer = HTTPBearer()
-
-
-def _current_user_id(credentials: HTTPAuthorizationCredentials = Depends(bearer)) -> int:
-    payload = decode_token(credentials.credentials)
-    if not payload:
-        raise HTTPException(401, "Invalid or expired token")
-    return int(payload["sub"])
-
-
-def _resolve_location(user_id: int, location_id: int = None) -> int:
-    """Resolve and authorize a location_id for the current user."""
-    locs = get_user_locations(user_id)
-    if not locs:
-        raise HTTPException(400, "No locations found for this user")
-    if location_id is None:
-        return locs[0]["id"]
-    if not user_can_access_location(user_id, location_id):
-        raise HTTPException(403, "You do not have access to this location")
-    return location_id
 
 
 def _require_not_viewer(user_id: int, loc_id: int):

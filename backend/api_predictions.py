@@ -10,7 +10,8 @@ These endpoints can be integrated into the main API or run standalone.
 import math
 from datetime import datetime, timedelta, date
 from typing import List, Dict, Any, Optional, Union
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Depends
+from .access import current_location
 from pydantic import BaseModel, Field
 
 # Import prediction utilities
@@ -153,10 +154,7 @@ async def get_failure_predictions(
         ge=1,
         description="Only return predictions from the last N days"
     ),
-    location_id: Optional[int] = Query(
-        None,
-        description="Filter by location ID"
-    ),
+    location_id: int = Depends(current_location),
 ) -> List[Dict[str, Any]]:
     """
     Retrieve asset failure predictions.
@@ -216,10 +214,7 @@ async def get_high_risk_assets_endpoint(
         le=500,
         description="Maximum number of assets to return"
     ),
-    location_id: Optional[int] = Query(
-        None,
-        description="Filter by location ID"
-    ),
+    location_id: int = Depends(current_location),
 ) -> List[Dict[str, Any]]:
     """
     Get assets with high failure risk.
@@ -257,7 +252,8 @@ async def get_high_risk_assets_endpoint(
     description="Retrieve the latest failure prediction for a single asset"
 )
 async def get_asset_failure_prediction(
-    asset_id: str
+    asset_id: str,
+    location_id: int = Depends(current_location)
 ) -> Dict[str, Any]:
     """
     Get failure prediction for a specific asset.
@@ -265,6 +261,7 @@ async def get_asset_failure_prediction(
     try:
         df = retrieve_failure_predictions(
             asset_id=asset_id,
+            location_id=location_id,
             limit=1
         )
         
@@ -326,10 +323,7 @@ async def get_pm_optimization_suggestions_endpoint(
         ge=1,
         description="Only return suggestions from the last N days"
     ),
-    location_id: Optional[int] = Query(
-        None,
-        description="Filter by location ID"
-    ),
+    location_id: int = Depends(current_location),
 ) -> List[Dict[str, Any]]:
     """
     Retrieve PM optimization suggestions.
@@ -382,10 +376,7 @@ async def get_cost_savings_endpoint(
         le=500,
         description="Maximum number of suggestions to return"
     ),
-    location_id: Optional[int] = Query(
-        None,
-        description="Filter by location ID"
-    ),
+    location_id: int = Depends(current_location),
 ) -> List[Dict[str, Any]]:
     """
     Get cost-saving opportunities.
@@ -421,7 +412,8 @@ async def get_cost_savings_endpoint(
 )
 async def update_pm_suggestion_status(
     suggestion_id: int,
-    status_update: SuggestionStatusUpdate
+    status_update: SuggestionStatusUpdate,
+    location_id: int = Depends(current_location)
 ) -> Dict[str, Any]:
     """
     Update the status of a PM optimization suggestion.
@@ -431,6 +423,7 @@ async def update_pm_suggestion_status(
     try:
         success = update_suggestion_status(
             suggestion_id=suggestion_id,
+            location_id=location_id,
             new_status=status_update.status
         )
         
@@ -487,10 +480,7 @@ async def get_maintenance_insights_endpoint(
         le=1000,
         description="Maximum number of insights to return"
     ),
-    location_id: Optional[int] = Query(
-        None,
-        description="Filter by location ID"
-    ),
+    location_id: int = Depends(current_location),
 ) -> List[Dict[str, Any]]:
     """
     Retrieve maintenance insights.
@@ -536,10 +526,7 @@ async def get_high_impact_insights(
         le=100,
         description="Maximum number of insights to return"
     ),
-    location_id: Optional[int] = Query(
-        None,
-        description="Filter by location ID"
-    ),
+    location_id: int = Depends(current_location),
 ) -> List[Dict[str, Any]]:
     """
     Get high-impact maintenance insights.
@@ -581,10 +568,7 @@ async def get_high_impact_insights(
     description="Get overview statistics for all predictions and suggestions"
 )
 async def get_prediction_summary(
-    location_id: Optional[int] = Query(
-        None,
-        description="Filter by location ID"
-    ),
+    location_id: int = Depends(current_location),
 ) -> Dict[str, Any]:
     """
     Get summary statistics for predictions using direct SQL aggregations.
@@ -646,10 +630,7 @@ async def get_prediction_summary(
     description="Get comprehensive data for prediction dashboard (all endpoints combined)"
 )
 async def get_prediction_dashboard(
-    location_id: Optional[int] = Query(
-        None,
-        description="Filter by location ID"
-    ),
+    location_id: int = Depends(current_location),
 ) -> Dict[str, Any]:
     """
     Get dashboard data using direct SQL — no pandas, single connection.

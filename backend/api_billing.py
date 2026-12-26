@@ -8,18 +8,12 @@ from pydantic import BaseModel
 from typing import Optional
 from datetime import datetime, timezone
 
+from .access import current_user as _current_user_id
 from .auth import decode_token
 from .neon import get_conn
 
 router = APIRouter(prefix="/billing", tags=["Billing"])
 bearer = HTTPBearer()
-
-
-def _current_user_id(credentials: HTTPAuthorizationCredentials = Depends(bearer)) -> int:
-    payload = decode_token(credentials.credentials)
-    if not payload:
-        raise HTTPException(401, "Invalid or expired token")
-    return int(payload["sub"])
 
 
 # ── Models ────────────────────────────────────────────────────────────────────

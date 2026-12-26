@@ -12,7 +12,7 @@ load_dotenv()
 
 from typing import List, Dict, Any, Optional, Union
 from datetime import date, datetime as dt
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Depends
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -22,6 +22,7 @@ from slowapi.middleware import SlowAPIMiddleware
 
 
 # Import database utilities
+from .access import current_location, current_user
 from .db import (
     get_daily_kpis,
     get_weekly_kpis,
@@ -163,6 +164,7 @@ async def health_check_db() -> Dict[str, str]:
 
 @app.get(
     "/kpis/daily",
+    dependencies=[Depends(current_user)],
     response_model=List[DailyKPIRecord],
     tags=["KPIs"],
     summary="Get daily KPIs",
@@ -230,6 +232,7 @@ async def get_daily_kpis_endpoint(
 
 @app.get(
     "/kpis/weekly",
+    dependencies=[Depends(current_user)],
     response_model=List[WeeklyKPIRecord],
     tags=["KPIs"],
     summary="Get weekly KPIs",
@@ -291,6 +294,7 @@ async def get_weekly_kpis_endpoint(
 
 @app.get(
     "/kpis/monthly",
+    dependencies=[Depends(current_user)],
     response_model=List[MonthlyKPIRecord],
     tags=["KPIs"],
     summary="Get monthly KPIs",
@@ -352,7 +356,7 @@ async def get_monthly_kpis_endpoint(
 
 @app.get("/work-orders/stats", tags=["Work Orders"])
 async def get_work_order_stats(
-    location_id: Optional[int] = Query(None),
+    location_id: int = Depends(current_location),
 ) -> Dict[str, Any]:
     try:
         from .neon import get_conn
@@ -385,7 +389,7 @@ async def get_work_order_stats(
 @app.get("/work-orders/recent", tags=["Work Orders"])
 async def get_recent_work_orders(
     limit: int = Query(10, ge=1, le=50),
-    location_id: Optional[int] = Query(None),
+    location_id: int = Depends(current_location),
 ) -> List[Dict[str, Any]]:
     try:
         from .neon import get_conn

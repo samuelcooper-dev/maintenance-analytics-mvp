@@ -19,30 +19,13 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel
 
+from .access import current_user as _current_user_id, resolve_location as _resolve_location
 from .auth import decode_token, get_user_locations, user_can_access_location
 from .neon import get_conn
 from .email_service import send_alert_email
 
 router = APIRouter(prefix="/alerts", tags=["Alerts"])
 bearer = HTTPBearer()
-
-
-def _current_user_id(credentials: HTTPAuthorizationCredentials = Depends(bearer)) -> int:
-    payload = decode_token(credentials.credentials)
-    if not payload:
-        raise HTTPException(401, "Invalid or expired token")
-    return int(payload["sub"])
-
-
-def _resolve_location(user_id: int, location_id: int = None) -> int:
-    locs = get_user_locations(user_id)
-    if not locs:
-        raise HTTPException(400, "No locations found for this user")
-    if location_id is None:
-        return locs[0]["id"]
-    if not user_can_access_location(user_id, location_id):
-        raise HTTPException(403, "Access denied")
-    return location_id
 
 
 # ── Models ────────────────────────────────────────────────────────────────────

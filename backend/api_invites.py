@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException, Depends
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel
 
+from .access import current_user as _current_user_id
 from .auth import (
     decode_token,
     get_user_locations,
@@ -23,13 +24,6 @@ from .auth import (
 
 router = APIRouter(prefix="/invites", tags=["Invites"])
 bearer = HTTPBearer()
-
-
-def _current_user_id(credentials: HTTPAuthorizationCredentials = Depends(bearer)) -> int:
-    payload = decode_token(credentials.credentials)
-    if not payload:
-        raise HTTPException(401, "Invalid or expired token")
-    return int(payload["sub"])
 
 
 def _get_user_org(user_id: int):

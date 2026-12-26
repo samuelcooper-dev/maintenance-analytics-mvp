@@ -16,3 +16,4 @@ starlette==0.50.0
 python-multipart==0.0.20
 pandas==2.2.3
 slowapi==0.1.9
+xlsxwriter==3.3.7

@@ -170,8 +170,13 @@ export default function PMPlanner() {
       await getPredictions.updateSuggestionStatus(id, status);
       setSuggestions(prev => prev.map(s => s.id === id ? { ...s, status } : s));
       if (selectedItem?.id === id) setSelected(null);
-    } catch {
-      // silently fail — user can retry
+    } catch (err) {
+      // The demo is read-only: show the change for this visit without saving it
+      if (err.response?.status === 403) {
+        setSuggestions(prev => prev.map(s => s.id === id ? { ...s, status } : s));
+        if (selectedItem?.id === id) setSelected(null);
+      }
+      // otherwise silently fail — user can retry
     } finally {
       setUpdating(false);
     }
