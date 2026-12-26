@@ -7,7 +7,6 @@ pydantic==2.12.5
 pydantic[email]==2.12.5
 python-dotenv==1.2.2
 resend==2.29.0
-reportlab==4.4.10
 cryptography==46.0.5
 passlib==1.7.4
 anyio==4.12.1
@@ -16,4 +15,3 @@ starlette==0.50.0
 python-multipart==0.0.20
 pandas==2.2.3
 slowapi==0.1.9
-xlsxwriter==3.3.7

@@ -55,7 +55,7 @@ def test_access():
             continue
         expect(f"no token {method} {path}", call(method, path), {401})
         # FastAPI may report a bad body (422) before the handler, which also writes nothing
-        if method != "GET" and path != "/reports/generate":
+        if method != "GET":
             expect(f"demo write {method} {path}", call(method, path, demo), {403, 422})
 
     for path in LOCATION_READS:
@@ -65,11 +65,6 @@ def test_access():
     for period in ("daily", "weekly", "monthly"):
         expect(f"kpis {period}", call("GET", f"/kpis/{period}", demo), {200})
         expect(f"other location kpis {period}", call("GET", f"/kpis/{period}", demo, location_id=OTHER_LOCATION), {403})
-
-    for fmt in ("pdf", "xlsx"):  # the one POST the demo may use
-        r = client.post("/reports/generate", headers=demo, json={
-            "sections": ["overview", "pm_suggestions", "insights"], "days": 30, "format": fmt})
-        expect(f"report {fmt}", r.status_code, {200})
 
     assert not failures, "\n".join(failures)
 

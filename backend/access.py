@@ -14,9 +14,6 @@ from .auth import decode_token, get_user_locations, user_can_access_location
 
 bearer = HTTPBearer()
 
-# POST routes that only read, so the demo may use them
-DEMO_ALLOWED_POSTS = {"/reports/generate"}
-
 
 def current_user(request: Request,
                  credentials: HTTPAuthorizationCredentials = Depends(bearer)) -> int:
@@ -24,7 +21,7 @@ def current_user(request: Request,
     if not payload:
         raise HTTPException(401, "Invalid or expired token")
     is_write = request.method not in ("GET", "HEAD", "OPTIONS")
-    if is_write and payload.get("email") == DEMO_EMAIL and request.url.path not in DEMO_ALLOWED_POSTS:
+    if is_write and payload.get("email") == DEMO_EMAIL:
         raise HTTPException(403, "The demo is read-only")
     return int(payload["sub"])
 
