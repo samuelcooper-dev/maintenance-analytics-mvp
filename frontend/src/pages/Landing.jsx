@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import DemoLoader from '../components/DemoLoader';
 import { Link, useNavigate } from 'react-router-dom';
 import { Zap, Wrench, BarChart3, ChevronRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -355,6 +356,7 @@ export default function Landing() {
 
   return (
     <div className="h-screen bg-slate-950 text-white flex flex-col overflow-hidden">
+      {demoLoading && <DemoLoader />}
 
       {/* Nav */}
       <nav className="flex-shrink-0 w-full px-8 py-3.5 flex items-center justify-between border-b border-slate-800/60">

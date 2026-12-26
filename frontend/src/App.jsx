@@ -1,5 +1,6 @@
 import { useState, lazy, Suspense, useEffect, useRef } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import DemoLoader from './components/DemoLoader';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import Nav from './components/Nav';
 import Landing from './pages/Landing';
@@ -143,15 +144,9 @@ function AutoDemoRoute({ children }) {
     }
   }, [loading, user, demoLoading, loginAsDemo, navigate]);
 
-  if (loading || (!user && demoLoading)) {
-    return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center">
-        <div className="text-slate-400 animate-pulse">Loading demo...</div>
-      </div>
-    );
-  }
+  if (loading || !user) return <DemoLoader />;
 
-  return user ? children : null;
+  return children;
 }
 
 // Settings requires owner/admin role (but everyone is auto-logged in as demo)
