@@ -1,119 +1,95 @@
 """
-refresh_demo_dates.py — Roll all demo data dates forward so the app always shows fresh data.
+Roll the demo location's dates forward so the app always shows fresh data.
 
-Finds the gap between today and the most recent work order for location_id=3,
-then shifts every date column in every demo table forward by that many days.
-The latest work order always ends up dated today, regardless of when the script last ran.
+One transaction, run directly against the database by GitHub Actions
+(.github/workflows/refresh-demo-dates.yml). Any error rolls everything back
+and exits non-zero.
 
-Tables updated (location_id=3 only):
-  - work_orders         : creation_date, scheduled_start, start_date, completion_date, due_date
-  - asset_failure_predictions : prediction_date
-  - pm_optimization_suggestions : suggestion_date
-  - maintenance_insights : insight_date
+It does not recalculate anything: every date moves by the same amount, so the
+ages between events stay the same.
 
-Run weekly via GitHub Actions (see .github/workflows/refresh-demo-dates.yml).
 Usage: python -m backend.refresh_demo_dates
 """
-
 import os
 from datetime import date
-from .neon import get_db
-from .logger import logger
+
+import psycopg2
+from dotenv import load_dotenv
 
 DEMO_LOCATION_ID = int(os.environ.get("DEMO_LOCATION_ID", "3"))
 
+# Larger than any real date span, so shifted rows never collide with unshifted ones
+PARK_DAYS = 100000
 
-def refresh_demo_dates() -> dict:
+# KPI table -> (period column, strftime format used by kpi_storage)
+KPI_PERIODS = {
+    "daily_kpis": ("period_date", "%Y-%m-%d"),
+    "weekly_kpis": ("period_week", "%Y-%W"),
+    "monthly_kpis": ("period_month", "%Y-%m"),
+}
+
+WORK_ORDER_DATES = ["creation_date", "scheduled_start", "start_date", "completion_date", "due_date"]
+
+DATED_TABLES = {
+    "asset_failure_predictions": "prediction_date",
+    "pm_optimization_suggestions": "suggestion_date",
+    "maintenance_insights": "insight_date",
+}
+
+
+def _shift(cur, table, columns, days):
+    sets = ", ".join(f"{c} = {c} + make_interval(days => %(days)s)" for c in columns)
+    cur.execute(f"UPDATE {table} SET {sets} WHERE location_id = %(loc)s",
+                {"days": days, "loc": DEMO_LOCATION_ID})
+    return cur.rowcount
+
+
+def refresh(cur, today: date) -> dict:
+    """Apply the refresh on an open cursor. The caller commits or rolls back."""
+    # Anchor on actual activity. due_date is excluded because it can be in the future.
+    cur.execute("SELECT GREATEST(MAX(creation_date), MAX(completion_date)) "
+                "FROM work_orders WHERE location_id = %s", (DEMO_LOCATION_ID,))
+    latest = cur.fetchone()[0]
+    if latest is None:
+        raise RuntimeError(f"no work orders for demo location {DEMO_LOCATION_ID}")
+
+    days = (today - latest).days
+    result = {"shift_days": max(days, 0)}
+
+    if days > 0:
+        result["work_orders"] = _shift(cur, "work_orders", WORK_ORDER_DATES, days)
+        for table, column in DATED_TABLES.items():
+            # Two steps: the unique key on (asset_id, prediction_date, location_id)
+            # is checked row by row, so a single shift can collide with itself.
+            _shift(cur, table, [column], PARK_DAYS)
+            result[table] = _shift(cur, table, [column], days - PARK_DAYS)
+
+    # Copy the latest value of each KPI into the current period
+    for table, (column, fmt) in KPI_PERIODS.items():
+        cur.execute(f"""
+            INSERT INTO {table}
+                ({column}, kpi_name, raw_value, truesignal_value, distortion_flag, explanation_text)
+            SELECT DISTINCT ON (kpi_name)
+                %s, kpi_name, raw_value, truesignal_value, distortion_flag, explanation_text
+            FROM {table}
+            ORDER BY kpi_name, {column} DESC
+            ON CONFLICT ({column}, kpi_name) DO NOTHING
+        """, (today.strftime(fmt),))
+        result[table] = cur.rowcount
+
+    return result
+
+
+def main():
+    load_dotenv()
+    conn = psycopg2.connect(os.environ["DATABASE_URL"])
     try:
-        with get_db() as conn:
-            cur = conn.cursor()
-
-            # Determine the shift: today minus the latest date in the demo work orders
-            cur.execute("""
-                SELECT MAX(GREATEST(
-                    COALESCE(creation_date,   '2000-01-01'::date),
-                    COALESCE(completion_date, '2000-01-01'::date),
-                    COALESCE(due_date,        '2000-01-01'::date)
-                )) AS max_date
-                FROM work_orders
-                WHERE location_id = %s
-            """, (DEMO_LOCATION_ID,))
-            row = cur.fetchone()
-            max_date = row['max_date'] if row else None
-
-            if not max_date:
-                return {"status": "skipped", "reason": "no work orders found for demo location"}
-
-            today = date.today()
-            shift_days = (today - max_date).days
-
-            results = {"status": "ok" if shift_days > 0 else "dates_current", "shift_days": shift_days, "max_was": str(max_date), "today": str(today)}
-
-            # Only shift dates if needed
-            if shift_days > 0:
-                logger.info(f"Shifting dates forward by {shift_days} days")
-
-                # work_orders — 5 date columns, all nullable
-                cur.execute("""
-                    UPDATE work_orders SET
-                        creation_date   = CASE WHEN creation_date   IS NOT NULL THEN creation_date   + make_interval(days => %s) END,
-                        scheduled_start = CASE WHEN scheduled_start IS NOT NULL THEN scheduled_start + make_interval(days => %s) END,
-                        start_date      = CASE WHEN start_date      IS NOT NULL THEN start_date      + make_interval(days => %s) END,
-                        completion_date = CASE WHEN completion_date IS NOT NULL THEN completion_date + make_interval(days => %s) END,
-                        due_date        = CASE WHEN due_date        IS NOT NULL THEN due_date        + make_interval(days => %s) END
-                    WHERE location_id = %s
-                """, (shift_days, shift_days, shift_days, shift_days, shift_days, DEMO_LOCATION_ID))
-                results["work_orders"] = cur.rowcount
-
-                # asset_failure_predictions
-                cur.execute("""
-                    UPDATE asset_failure_predictions
-                    SET prediction_date = prediction_date + make_interval(days => %s)
-                    WHERE location_id = %s
-                """, (shift_days, DEMO_LOCATION_ID))
-                results["asset_failure_predictions"] = cur.rowcount
-
-                # pm_optimization_suggestions
-                cur.execute("""
-                    UPDATE pm_optimization_suggestions
-                    SET suggestion_date = suggestion_date + make_interval(days => %s)
-                    WHERE location_id = %s
-                """, (shift_days, DEMO_LOCATION_ID))
-                results["pm_optimization_suggestions"] = cur.rowcount
-
-                # maintenance_insights
-                cur.execute("""
-                    UPDATE maintenance_insights
-                    SET insight_date = insight_date + make_interval(days => %s)
-                    WHERE location_id = %s
-                """, (shift_days, DEMO_LOCATION_ID))
-                results["maintenance_insights"] = cur.rowcount
-
-                logger.info(f"Demo dates refreshed successfully: {results}")
-            else:
-                logger.info(f"Dates already current (max: {max_date}), skipping date updates")
-
-            # Recalculate KPIs from the updated work orders
-            try:
-                from .pipeline import run_pipeline
-                logger.info(f"Running pipeline to recalculate KPIs for location_id={DEMO_LOCATION_ID}")
-                pipeline_result = run_pipeline(verbose=False, location_id=DEMO_LOCATION_ID)
-                results["kpis_recalculated"] = True
-                results["pipeline"] = pipeline_result
-                logger.info(f"Pipeline completed: {pipeline_result}")
-            except Exception as pipeline_error:
-                logger.error(f"Pipeline failed after date refresh: {pipeline_error}", exc_info=True)
-                results["kpis_recalculated"] = False
-                results["pipeline_error"] = str(pipeline_error)
-
-            return results
-    except Exception as e:
-        logger.error(f"Failed to refresh demo dates: {e}", exc_info=True)
-        return {"status": "error", "message": str(e)}
+        with conn, conn.cursor() as cur:  # commits on success, rolls back on error
+            cur.execute("SET LOCAL lock_timeout = '10s'")
+            print(refresh(cur, date.today()))
+    finally:
+        conn.close()
 
 
 if __name__ == "__main__":
-    from dotenv import load_dotenv
-    load_dotenv()
-    result = refresh_demo_dates()
-    print(result)
+    main()

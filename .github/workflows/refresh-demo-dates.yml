@@ -8,17 +8,14 @@ on:
 jobs:
   refresh:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install psycopg2-binary==2.9.11 python-dotenv==1.2.2
       - name: Roll demo data dates forward
-        run: |
-          body=$(curl -s -w "\nHTTP_STATUS:%{http_code}" -X POST \
-            -H "X-Admin-Secret: ${{ secrets.ADMIN_SECRET }}" \
-            https://maintenance-analytics-mvp.onrender.com/admin/refresh-demo-dates)
-          http_status=$(echo "$body" | grep "HTTP_STATUS:" | cut -d: -f2)
-          response_body=$(echo "$body" | grep -v "HTTP_STATUS:")
-          echo "HTTP status: $http_status"
-          echo "Response: $response_body"
-          if [ "$http_status" != "200" ]; then
-            echo "Refresh failed"
-            exit 1
-          fi
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python -m backend.refresh_demo_dates
