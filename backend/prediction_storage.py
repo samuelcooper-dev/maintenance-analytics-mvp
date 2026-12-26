@@ -25,6 +25,8 @@ def _prepare_prediction_data(df: pd.DataFrame) -> pd.DataFrame:
     for col in numeric_cols:
         if col in df_copy.columns:
             df_copy[col] = pd.to_numeric(df_copy[col], errors='coerce')
+    # NaN is not valid JSON and breaks the API response: store NULL instead
+    df_copy = df_copy.astype(object).where(df_copy.notna(), None)
     if 'created_at' not in df_copy.columns:
         df_copy['created_at'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     return df_copy

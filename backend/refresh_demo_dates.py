@@ -68,13 +68,14 @@ def refresh(cur, today: date) -> dict:
     for table, (column, fmt) in KPI_PERIODS.items():
         cur.execute(f"""
             INSERT INTO {table}
-                ({column}, kpi_name, raw_value, truesignal_value, distortion_flag, explanation_text)
+                (location_id, {column}, kpi_name, raw_value, truesignal_value, distortion_flag, explanation_text)
             SELECT DISTINCT ON (kpi_name)
-                %s, kpi_name, raw_value, truesignal_value, distortion_flag, explanation_text
+                location_id, %s, kpi_name, raw_value, truesignal_value, distortion_flag, explanation_text
             FROM {table}
+            WHERE location_id = %s
             ORDER BY kpi_name, {column} DESC
-            ON CONFLICT ({column}, kpi_name) DO NOTHING
-        """, (today.strftime(fmt),))
+            ON CONFLICT (location_id, {column}, kpi_name) DO NOTHING
+        """, (today.strftime(fmt), DEMO_LOCATION_ID))
         result[table] = cur.rowcount
 
     return result

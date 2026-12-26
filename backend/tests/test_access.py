@@ -64,6 +64,7 @@ def test_access():
         expect(f"other location {path}", call("GET", path, demo, location_id=OTHER_LOCATION), {403})
     for period in ("daily", "weekly", "monthly"):
         expect(f"kpis {period}", call("GET", f"/kpis/{period}", demo), {200})
+        expect(f"other location kpis {period}", call("GET", f"/kpis/{period}", demo, location_id=OTHER_LOCATION), {403})
 
     for fmt in ("pdf", "xlsx"):  # the one POST the demo may use
         r = client.post("/reports/generate", headers=demo, json={

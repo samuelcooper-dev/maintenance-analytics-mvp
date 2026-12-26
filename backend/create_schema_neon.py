@@ -92,6 +92,7 @@ CREATE INDEX IF NOT EXISTS idx_wo_status    ON work_orders(status);
 
 CREATE TABLE IF NOT EXISTS daily_kpis (
     id               SERIAL PRIMARY KEY,
+    location_id      INTEGER NOT NULL,
     period_date      DATE NOT NULL,
     kpi_name         TEXT NOT NULL,
     raw_value        REAL,
@@ -99,11 +100,12 @@ CREATE TABLE IF NOT EXISTS daily_kpis (
     distortion_flag  BOOLEAN NOT NULL DEFAULT FALSE,
     explanation_text TEXT,
     created_at       TIMESTAMPTZ DEFAULT NOW(),
-    UNIQUE(period_date, kpi_name)
+    UNIQUE(location_id, period_date, kpi_name)
 );
 
 CREATE TABLE IF NOT EXISTS weekly_kpis (
     id               SERIAL PRIMARY KEY,
+    location_id      INTEGER NOT NULL,
     period_week      TEXT NOT NULL,
     kpi_name         TEXT NOT NULL,
     raw_value        REAL,
@@ -111,11 +113,12 @@ CREATE TABLE IF NOT EXISTS weekly_kpis (
     distortion_flag  BOOLEAN NOT NULL DEFAULT FALSE,
     explanation_text TEXT,
     created_at       TIMESTAMPTZ DEFAULT NOW(),
-    UNIQUE(period_week, kpi_name)
+    UNIQUE(location_id, period_week, kpi_name)
 );
 
 CREATE TABLE IF NOT EXISTS monthly_kpis (
     id               SERIAL PRIMARY KEY,
+    location_id      INTEGER NOT NULL,
     period_month     TEXT NOT NULL,
     kpi_name         TEXT NOT NULL,
     raw_value        REAL,
@@ -123,7 +126,7 @@ CREATE TABLE IF NOT EXISTS monthly_kpis (
     distortion_flag  BOOLEAN NOT NULL DEFAULT FALSE,
     explanation_text TEXT,
     created_at       TIMESTAMPTZ DEFAULT NOW(),
-    UNIQUE(period_month, kpi_name)
+    UNIQUE(location_id, period_month, kpi_name)
 );
 
 CREATE INDEX IF NOT EXISTS idx_daily_kpis_period   ON daily_kpis(period_date);

@@ -28,6 +28,11 @@ def _validate_kpi_dataframe(df: pd.DataFrame, required_columns: List[str]) -> No
         raise KPIStorageError(f"DataFrame missing required columns: {missing_cols}")
 
 
+def _number(value):
+    """NaN would later break the JSON response, so store it as NULL."""
+    return None if pd.isna(value) else value
+
+
 def _prepare_kpi_data(df: pd.DataFrame, period_col: str) -> pd.DataFrame:
     df_copy = df.copy()
 
@@ -54,7 +59,7 @@ def _prepare_kpi_data(df: pd.DataFrame, period_col: str) -> pd.DataFrame:
     return df_copy
 
 
-def store_daily_kpis(df: pd.DataFrame) -> int:
+def store_daily_kpis(df: pd.DataFrame, location_id: int) -> int:
     required_cols = ['kpi_name', 'raw_value', 'truesignal_value', 'distortion_flag', 'explanation']
     _validate_kpi_dataframe(df, required_cols)
     df_prepared = _prepare_kpi_data(df, 'period_date')
@@ -68,18 +73,19 @@ def store_daily_kpis(df: pd.DataFrame) -> int:
         for _, row in df_prepared.iterrows():
             cur.execute("""
                 INSERT INTO daily_kpis
-                    (period_date, kpi_name, raw_value, truesignal_value, distortion_flag, explanation_text)
-                VALUES (%s, %s, %s, %s, %s, %s)
-                ON CONFLICT (period_date, kpi_name) DO UPDATE SET
+                    (location_id, period_date, kpi_name, raw_value, truesignal_value, distortion_flag, explanation_text)
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                ON CONFLICT (location_id, period_date, kpi_name) DO UPDATE SET
                     raw_value        = EXCLUDED.raw_value,
                     truesignal_value = EXCLUDED.truesignal_value,
                     distortion_flag  = EXCLUDED.distortion_flag,
                     explanation_text = EXCLUDED.explanation_text
             """, (
+                location_id,
                 row['period_date'],
                 row['kpi_name'],
-                row['raw_value'],
-                row['truesignal_value'],
+                _number(row['raw_value']),
+                _number(row['truesignal_value']),
                 bool(row['distortion_flag']),
                 row.get('explanation_text', ''),
             ))
@@ -91,7 +97,7 @@ def store_daily_kpis(df: pd.DataFrame) -> int:
         raise KPIStorageError(f"Failed to store daily KPIs: {str(e)}")
 
 
-def store_weekly_kpis(df: pd.DataFrame) -> int:
+def store_weekly_kpis(df: pd.DataFrame, location_id: int) -> int:
     required_cols = ['kpi_name', 'raw_value', 'truesignal_value', 'distortion_flag', 'explanation']
     _validate_kpi_dataframe(df, required_cols)
     df_prepared = _prepare_kpi_data(df, 'period_week')
@@ -105,18 +111,19 @@ def store_weekly_kpis(df: pd.DataFrame) -> int:
         for _, row in df_prepared.iterrows():
             cur.execute("""
                 INSERT INTO weekly_kpis
-                    (period_week, kpi_name, raw_value, truesignal_value, distortion_flag, explanation_text)
-                VALUES (%s, %s, %s, %s, %s, %s)
-                ON CONFLICT (period_week, kpi_name) DO UPDATE SET
+                    (location_id, period_week, kpi_name, raw_value, truesignal_value, distortion_flag, explanation_text)
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                ON CONFLICT (location_id, period_week, kpi_name) DO UPDATE SET
                     raw_value        = EXCLUDED.raw_value,
                     truesignal_value = EXCLUDED.truesignal_value,
                     distortion_flag  = EXCLUDED.distortion_flag,
                     explanation_text = EXCLUDED.explanation_text
             """, (
+                location_id,
                 row['period_week'],
                 row['kpi_name'],
-                row['raw_value'],
-                row['truesignal_value'],
+                _number(row['raw_value']),
+                _number(row['truesignal_value']),
                 bool(row['distortion_flag']),
                 row.get('explanation_text', ''),
             ))
@@ -128,7 +135,7 @@ def store_weekly_kpis(df: pd.DataFrame) -> int:
         raise KPIStorageError(f"Failed to store weekly KPIs: {str(e)}")
 
 
-def store_monthly_kpis(df: pd.DataFrame) -> int:
+def store_monthly_kpis(df: pd.DataFrame, location_id: int) -> int:
     required_cols = ['kpi_name', 'raw_value', 'truesignal_value', 'distortion_flag', 'explanation']
     _validate_kpi_dataframe(df, required_cols)
     df_prepared = _prepare_kpi_data(df, 'period_month')
@@ -142,18 +149,19 @@ def store_monthly_kpis(df: pd.DataFrame) -> int:
         for _, row in df_prepared.iterrows():
             cur.execute("""
                 INSERT INTO monthly_kpis
-                    (period_month, kpi_name, raw_value, truesignal_value, distortion_flag, explanation_text)
-                VALUES (%s, %s, %s, %s, %s, %s)
-                ON CONFLICT (period_month, kpi_name) DO UPDATE SET
+                    (location_id, period_month, kpi_name, raw_value, truesignal_value, distortion_flag, explanation_text)
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                ON CONFLICT (location_id, period_month, kpi_name) DO UPDATE SET
                     raw_value        = EXCLUDED.raw_value,
                     truesignal_value = EXCLUDED.truesignal_value,
                     distortion_flag  = EXCLUDED.distortion_flag,
                     explanation_text = EXCLUDED.explanation_text
             """, (
+                location_id,
                 row['period_month'],
                 row['kpi_name'],
-                row['raw_value'],
-                row['truesignal_value'],
+                _number(row['raw_value']),
+                _number(row['truesignal_value']),
                 bool(row['distortion_flag']),
                 row.get('explanation_text', ''),
             ))

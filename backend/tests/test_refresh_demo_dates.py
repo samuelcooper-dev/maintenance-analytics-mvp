@@ -5,6 +5,7 @@ from datetime import date, timedelta
 import psycopg2
 from dotenv import load_dotenv
 
+from backend.migrate_kpi_location import migrate
 from backend.refresh_demo_dates import DATED_TABLES, DEMO_LOCATION_ID, refresh
 
 load_dotenv()
@@ -30,6 +31,7 @@ def test_refresh():
     try:
         cur = conn.cursor()
         cur.execute("SET LOCAL lock_timeout = '10s'")
+        migrate(cur)  # no-op once applied
         _, before = snapshot(cur)
         # Run at several future dates, including gaps that match existing date gaps
         today = date.today()

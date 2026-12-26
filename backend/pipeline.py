@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Tuple, Optional
 from datetime import datetime
 import pandas as pd
+import psycopg2.extensions
 
 # Handle imports for both script and module execution
 # Note: load_and_map_data is optional (not needed in demo mode)
@@ -99,8 +100,11 @@ def load_data_from_db(location_id: Optional[int] = None) -> pd.DataFrame:
             query += " WHERE location_id = %s"
             params = (location_id,)
 
-        df = pd.read_sql_query(query, conn, params=params)
-        return df
+        # Plain tuple cursor: the pool's default returns dicts, and building a DataFrame
+        # from those through pandas fills every cell with its column name
+        cur = conn.cursor(cursor_factory=psycopg2.extensions.cursor)
+        cur.execute(query, params)
+        return pd.DataFrame(cur.fetchall(), columns=[c[0] for c in cur.description])
     finally:
         conn.close()
 
@@ -256,7 +260,8 @@ def setup_database() -> None:
 def store_kpis(
     daily_kpis: pd.DataFrame,
     weekly_kpis: pd.DataFrame,
-    monthly_kpis: pd.DataFrame
+    monthly_kpis: pd.DataFrame,
+    location_id: int
 ) -> Tuple[int, int, int]:
     """
     Store KPIs to database.
@@ -281,17 +286,17 @@ def store_kpis(
     try:
         # Store daily KPIs
         if not daily_kpis.empty:
-            daily_rows = store_daily_kpis(daily_kpis)
+            daily_rows = store_daily_kpis(daily_kpis, location_id)
             log_step("STORE KPIs", "INFO", f"Stored {daily_rows} daily KPI records")
         
         # Store weekly KPIs
         if not weekly_kpis.empty:
-            weekly_rows = store_weekly_kpis(weekly_kpis)
+            weekly_rows = store_weekly_kpis(weekly_kpis, location_id)
             log_step("STORE KPIs", "INFO", f"Stored {weekly_rows} weekly KPI records")
         
         # Store monthly KPIs
         if not monthly_kpis.empty:
-            monthly_rows = store_monthly_kpis(monthly_kpis)
+            monthly_rows = store_monthly_kpis(monthly_kpis, location_id)
             log_step("STORE KPIs", "INFO", f"Stored {monthly_rows} monthly KPI records")
         
         total_rows = daily_rows + weekly_rows + monthly_rows
@@ -417,7 +422,7 @@ def run_pipeline(verbose: bool = True, location_id: Optional[int] = 1) -> dict:
 
             # Stage 5: Store KPIs
             daily_rows, weekly_rows, monthly_rows = store_kpis(
-                daily_kpis, weekly_kpis, monthly_kpis
+                daily_kpis, weekly_kpis, monthly_kpis, location_id
             )
             results['kpis_stored'] = daily_rows + weekly_rows + monthly_rows
 

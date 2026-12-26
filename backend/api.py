@@ -22,7 +22,7 @@ from slowapi.middleware import SlowAPIMiddleware
 
 
 # Import database utilities
-from .access import current_location, current_user
+from .access import current_location
 from .db import (
     get_daily_kpis,
     get_weekly_kpis,
@@ -164,13 +164,13 @@ async def health_check_db() -> Dict[str, str]:
 
 @app.get(
     "/kpis/daily",
-    dependencies=[Depends(current_user)],
     response_model=List[DailyKPIRecord],
     tags=["KPIs"],
     summary="Get daily KPIs",
     description="Retrieve daily KPI records with optional filtering"
 )
 async def get_daily_kpis_endpoint(
+    location_id: int = Depends(current_location),
     kpi_name: Optional[str] = Query(
         None,
         description="Filter by specific KPI name"
@@ -210,7 +210,7 @@ async def get_daily_kpis_endpoint(
             )
 
         # Query database
-        results = get_daily_kpis(kpi_name=kpi_name, limit=limit, days=days)
+        results = get_daily_kpis(location_id, kpi_name=kpi_name, limit=limit, days=days)
         
         # Return empty list if no results (not an error)
         if not results:
@@ -232,13 +232,13 @@ async def get_daily_kpis_endpoint(
 
 @app.get(
     "/kpis/weekly",
-    dependencies=[Depends(current_user)],
     response_model=List[WeeklyKPIRecord],
     tags=["KPIs"],
     summary="Get weekly KPIs",
     description="Retrieve weekly KPI records with optional filtering"
 )
 async def get_weekly_kpis_endpoint(
+    location_id: int = Depends(current_location),
     kpi_name: Optional[str] = Query(
         None,
         description="Filter by specific KPI name"
@@ -272,7 +272,7 @@ async def get_weekly_kpis_endpoint(
             )
         
         # Query database
-        results = get_weekly_kpis(kpi_name=kpi_name, limit=limit)
+        results = get_weekly_kpis(location_id, kpi_name=kpi_name, limit=limit)
         
         # Return empty list if no results (not an error)
         if not results:
@@ -294,13 +294,13 @@ async def get_weekly_kpis_endpoint(
 
 @app.get(
     "/kpis/monthly",
-    dependencies=[Depends(current_user)],
     response_model=List[MonthlyKPIRecord],
     tags=["KPIs"],
     summary="Get monthly KPIs",
     description="Retrieve monthly KPI records with optional filtering"
 )
 async def get_monthly_kpis_endpoint(
+    location_id: int = Depends(current_location),
     kpi_name: Optional[str] = Query(
         None,
         description="Filter by specific KPI name"
@@ -334,7 +334,7 @@ async def get_monthly_kpis_endpoint(
             )
         
         # Query database
-        results = get_monthly_kpis(kpi_name=kpi_name, limit=limit)
+        results = get_monthly_kpis(location_id, kpi_name=kpi_name, limit=limit)
         
         # Return empty list if no results (not an error)
         if not results:

@@ -71,12 +71,13 @@ def execute_query(
 
 
 def get_daily_kpis(
+    location_id: int,
     kpi_name: Optional[str] = None,
     limit: int = 100,
     days: Optional[int] = None,
 ) -> List[Dict[str, Any]]:
-    query = "SELECT * FROM daily_kpis WHERE 1=1"
-    params = []
+    query = "SELECT * FROM daily_kpis WHERE location_id = %s"
+    params = [location_id]
 
     if kpi_name:
         query += " AND kpi_name = %s"
@@ -94,11 +95,12 @@ def get_daily_kpis(
 
 
 def get_weekly_kpis(
+    location_id: int,
     kpi_name: Optional[str] = None,
     limit: int = 100,
 ) -> List[Dict[str, Any]]:
-    query = "SELECT * FROM weekly_kpis WHERE 1=1"
-    params = []
+    query = "SELECT * FROM weekly_kpis WHERE location_id = %s"
+    params = [location_id]
 
     if kpi_name:
         query += " AND kpi_name = %s"
@@ -111,11 +113,12 @@ def get_weekly_kpis(
 
 
 def get_monthly_kpis(
+    location_id: int,
     kpi_name: Optional[str] = None,
     limit: int = 100,
 ) -> List[Dict[str, Any]]:
-    query = "SELECT * FROM monthly_kpis WHERE 1=1"
-    params = []
+    query = "SELECT * FROM monthly_kpis WHERE location_id = %s"
+    params = [location_id]
 
     if kpi_name:
         query += " AND kpi_name = %s"
