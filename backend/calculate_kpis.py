@@ -11,6 +11,11 @@ import numpy as np
 from datetime import datetime, timedelta
 
 
+# CMMS systems name these differently; matched ignoring case
+REACTIVE_TYPES = 'reactive|corrective'
+EMERGENCY_PRIORITIES = ['emergency', 'critical']
+
+
 class KPICalculationError(Exception):
     """Custom exception for KPI calculation errors."""
     pass
@@ -72,14 +77,14 @@ def calculate_reactive_work_ratio(df: pd.DataFrame) -> Dict[str, Any]:
     """
     try:
         # Raw calculation: all reactive vs all work
-        reactive_count = len(df[df['type'].str.lower().str.contains('reactive', na=False)])
+        reactive_count = len(df[df['type'].str.lower().str.contains(REACTIVE_TYPES, na=False)])
         total_count = len(df)
         raw_value = _safe_division(reactive_count, total_count)
         
         # TrueSignal: only completed work orders
         completed_df = df[df['status'].str.lower().str.contains('complet', na=False)]
         completed_reactive = len(completed_df[
-            completed_df['type'].str.lower().str.contains('reactive', na=False)
+            completed_df['type'].str.lower().str.contains(REACTIVE_TYPES, na=False)
         ])
         completed_total = len(completed_df)
         truesignal_value = _safe_division(completed_reactive, completed_total)
@@ -285,7 +290,7 @@ def calculate_emergency_work_percentage(df: pd.DataFrame) -> Dict[str, Any]:
         total_count = len(df)
         
         # Raw: all work orders marked as emergency priority
-        emergency_count = len(df[df['priority'].str.lower() == 'emergency'])
+        emergency_count = len(df[df['priority'].str.lower().isin(EMERGENCY_PRIORITIES)])
         raw_value = _safe_division(emergency_count, total_count)
         
         # TrueSignal: emergency priority + completed within 24 hours
@@ -298,7 +303,7 @@ def calculate_emergency_work_percentage(df: pd.DataFrame) -> Dict[str, Any]:
         ).dt.total_seconds() / 3600  # hours
         
         true_emergency = completed_df[
-            (completed_df['priority'].str.lower() == 'emergency') &
+            (completed_df['priority'].str.lower().isin(EMERGENCY_PRIORITIES)) &
             (completed_df['completion_time'] <= 24) &
             (pd.notna(completed_df['completion_time']))
         ]
@@ -410,7 +415,7 @@ def calculate_reactive_creep_index(df: pd.DataFrame) -> Dict[str, Any]:
     """
     try:
         # Raw: simple reactive work percentage
-        reactive_df = df[df['type'].str.lower().str.contains('reactive', na=False)]
+        reactive_df = df[df['type'].str.lower().str.contains(REACTIVE_TYPES, na=False)]
         total_work = len(df)
         raw_value = _safe_division(len(reactive_df), total_work)
         
@@ -616,7 +621,7 @@ def calculate_pm_effectiveness_score(df: pd.DataFrame) -> Dict[str, Any]:
         ]['asset_id'].dropna().unique())
         
         # Calculate reactive work ratio for assets with and without PM
-        reactive_df = df[df['type'].str.lower().str.contains('reactive', na=False)]
+        reactive_df = df[df['type'].str.lower().str.contains(REACTIVE_TYPES, na=False)]
         
         if len(recent_pm_assets) > 0:
             reactive_with_pm = len(reactive_df[reactive_df['asset_id'].isin(recent_pm_assets)])
@@ -693,10 +698,12 @@ def calculate_backlog_growth_rate(df: pd.DataFrame) -> Dict[str, Any]:
         
         # TrueSignal: weighted by priority and age
         open_df['age_days'] = (current_date - open_df['creation_dt']).dt.days
-        open_df['priority_weight'] = open_df['priority'].map({
+        open_df['priority_weight'] = open_df['priority'].str.lower().map({
             'emergency': 3.0,
+            'critical': 3.0,
             'high': 2.0,
             'normal': 1.0,
+            'medium': 1.0,
             'low': 0.5
         }).fillna(1.0)
         open_df['weighted_score'] = open_df['age_days'] * open_df['priority_weight']
@@ -742,7 +749,7 @@ def calculate_failure_recurrence_index(df: pd.DataFrame) -> Dict[str, Any]:
     """
     try:
         # Raw: total reactive work count
-        reactive_df = df[df['type'].str.lower().str.contains('reactive', na=False)]
+        reactive_df = df[df['type'].str.lower().str.contains(REACTIVE_TYPES, na=False)]
         raw_value = len(reactive_df)
         
         # TrueSignal: repeat reactive failures on same asset

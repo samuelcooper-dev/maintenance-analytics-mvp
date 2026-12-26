@@ -18,6 +18,7 @@ import psycopg2
 
 from .encryption import decrypt
 from .neon import get_conn
+from .safe_url import CredentialError
 
 BASE_URL = "https://api.getmaintainx.com/v1"
 
@@ -59,6 +60,8 @@ def _get(path, api_key, params="", retries=3):
                 wait = 10 * (attempt + 1)
                 print(f"  Rate limited — waiting {wait}s...")
                 time.sleep(wait)
+            elif e.code in (401, 403):
+                raise CredentialError(f"MaintainX rejected the API key ({e.code}).")
             else:
                 raise
     return None
@@ -199,7 +202,7 @@ def upsert_work_orders(rows, location_id=1):
                 labor_hours_scheduled, labor_hours_actual, downtime_hours,
                 reactive_followup, priority, due_date, location_id
             ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-            ON CONFLICT (work_order_id) DO UPDATE SET
+            ON CONFLICT (location_id, work_order_id) DO UPDATE SET
                 asset_id              = EXCLUDED.asset_id,
                 site                  = EXCLUDED.site,
                 type                  = EXCLUDED.type,

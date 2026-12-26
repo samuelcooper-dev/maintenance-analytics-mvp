@@ -17,14 +17,13 @@ DEMO_EMAIL = "support@truesignalapp.com"
 DEMO_LOCATION = 3
 OTHER_LOCATION = 4
 
-PUBLIC = {"/", "/health", "/health/db", "/predictions/", "/predictions/health",
-          "/auth/signup", "/auth/verify-email", "/auth/forgot-password", "/auth/reset-password",
-          "/auth/login", "/auth/demo", "/invites/validate/{code}", "/support/message"}
+PUBLIC = {"/", "/health", "/health/db", "/predictions/", "/predictions/health", "/auth/demo"}
 
 LOCATION_READS = ["/work-orders/stats", "/work-orders/recent", "/predictions/failures",
                   "/predictions/failures/high-risk", "/predictions/pm-optimization",
                   "/predictions/pm-optimization/cost-savings", "/predictions/insights",
-                  "/predictions/insights/high-impact", "/predictions/summary", "/predictions/dashboard"]
+                  "/predictions/insights/high-impact", "/predictions/summary", "/predictions/dashboard",
+                  "/alerts/rules", "/alerts/preview", "/settings/status"]
 
 client = TestClient(app)
 
@@ -65,6 +64,10 @@ def test_access():
     for period in ("daily", "weekly", "monthly"):
         expect(f"kpis {period}", call("GET", f"/kpis/{period}", demo), {200})
         expect(f"other location kpis {period}", call("GET", f"/kpis/{period}", demo, location_id=OTHER_LOCATION), {403})
+
+    gone = {p for _, p in routes() if p.startswith(("/invites", "/billing", "/support"))
+            or p in ("/auth/login", "/auth/signup", "/auth/reset-password", "/auth/forgot-password")}
+    expect("removed routes", len(gone), {0})
 
     assert not failures, "\n".join(failures)
 

@@ -67,7 +67,7 @@ def calculate_mtbf(df: pd.DataFrame, asset_id: str) -> Optional[float]:
     if len(time_diffs) == 0:
         return None
     
-    return float(time_diffs.mean())
+    return max(float(time_diffs.mean()), 1.0)  # same-day repeats must not give zero
 
 
 def calculate_days_since_last_pm(df: pd.DataFrame, asset_id: str) -> Optional[int]:
@@ -557,6 +557,8 @@ def suggest_pm_frequency_optimization(
             reason += f" Adjusted to align with MTBF ({mtbf:.0f} days)."
             confidence = 0.9
     
+    if suggested_frequency is not None:
+        suggested_frequency = max(suggested_frequency, 1)
     return suggested_frequency, reason, confidence
 def optimize_pm_schedules(df: pd.DataFrame) -> pd.DataFrame:
     """

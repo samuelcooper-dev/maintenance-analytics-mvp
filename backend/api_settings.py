@@ -21,9 +21,6 @@ from .auth import (
     location_has_api_key,
     user_can_access_location,
     get_user_locations,
-    has_api_key,
-    save_user_api_key,
-    delete_user_api_key,
     get_user_role_in_org,
 )
 from .adapter_maintainx import sync as mx_sync, mark_implemented_suggestions
@@ -34,7 +31,8 @@ from .adapter_faciliworks import (
     push_pm_as_work_order,
 )
 from .neon import get_conn
-from .api_alerts import check_and_fire_alerts
+from .api_alerts import evaluate_alerts
+from .safe_url import CredentialError, check_url
 
 router = APIRouter(prefix="/settings", tags=["Settings"])
 bearer = HTTPBearer()
@@ -122,7 +120,7 @@ def trigger_sync(
     inserted, updated = mx_sync(location_id=loc_id)
     pipeline_result = run_pipeline(verbose=False, location_id=loc_id)
     implemented = mark_implemented_suggestions(location_id=loc_id)
-    emails_sent = check_and_fire_alerts(loc_id)
+    alerts = evaluate_alerts(loc_id)
     return {
         "inserted": inserted,
         "updated": updated,
@@ -130,7 +128,7 @@ def trigger_sync(
         "predictions_stored": pipeline_result.get("predictions_stored", 0),
         "insights_stored": pipeline_result.get("insights_stored", 0),
         "implemented": implemented,
-        "alerts_sent": emails_sent,
+        "alerts_triggered": len(alerts),
     }
 
 
@@ -190,8 +188,10 @@ def push_wo_to_faciliworks(body: PushWORequest, user_id: int = Depends(_current_
 def save_fw_key(body: FaciliWorksKeyRequest, user_id: int = Depends(_current_user_id)):
     if not body.api_key.strip():
         raise HTTPException(400, "API key cannot be empty")
-    if not body.base_url.strip().startswith("http"):
-        raise HTTPException(400, "base_url must be a valid URL (e.g. https://demo.faciliworks.com)")
+    try:
+        check_url(body.base_url.strip())
+    except ValueError as e:
+        raise HTTPException(400, str(e))
     loc_id = _resolve_location(user_id, body.location_id)
     _require_not_viewer(user_id, loc_id)
     # Store combined as "base_url|||api_key" (encrypted at rest)
@@ -233,17 +233,15 @@ def trigger_fw_sync(
         raise HTTPException(400, "No FaciliWorks credentials stored for this location")
     try:
         inserted, updated = fw_sync(location_id=loc_id)
-    except RuntimeError as e:
-        # Bad credentials or unreachable URL — remove the key so the user
-        # isn't left in a "connected but broken" state.
+    except CredentialError as e:
+        # Only a rejected key is removed; a timeout or outage keeps it
         delete_location_api_key(loc_id)
-        raise HTTPException(422, f"Sync failed: {e}. Your credentials have been cleared — please re-enter them.")
+        raise HTTPException(422, f"{e} Please re-enter your credentials.")
     except Exception as e:
-        delete_location_api_key(loc_id)
-        raise HTTPException(422, f"Sync failed: {e}. Your credentials have been cleared — please re-enter them.")
+        raise HTTPException(502, f"Sync failed: {e}. Your credentials are saved; try again.")
     pipeline_result = run_pipeline(verbose=False, location_id=loc_id)
     implemented = fw_mark_implemented(location_id=loc_id)
-    emails_sent = check_and_fire_alerts(loc_id)
+    alerts = evaluate_alerts(loc_id)
     return {
         "inserted": inserted,
         "updated": updated,
@@ -251,5 +249,15 @@ def trigger_fw_sync(
         "predictions_stored": pipeline_result.get("predictions_stored", 0),
         "insights_stored": pipeline_result.get("insights_stored", 0),
         "implemented": implemented,
-        "alerts_sent": emails_sent,
+        "alerts_triggered": len(alerts),
     }
+
+
+@router.get("/demo-sync")
+@limiter.limit("6/minute")
+def demo_sync(request: Request, location_id: int = Query(None), user_id: int = Depends(_current_user_id)):
+    """Run the real sync chain against the mock CMMS and report each step. Saves nothing."""
+    _resolve_location(user_id, location_id)
+    from .demo_sync import run_demo_sync
+    # Our own mock server, over real HTTP on this machine
+    return run_demo_sync(f"http://127.0.0.1:{request.scope['server'][1]}/mock-fw")

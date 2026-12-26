@@ -31,6 +31,7 @@ from datetime import datetime, timedelta, timezone
 from .encryption import decrypt
 from .neon import get_conn
 from .logger import logger
+from .safe_url import CredentialError, open_url
 
 # ── Status / priority mappings ──────────────────────────────────────────────
 
@@ -73,20 +74,20 @@ def _build_url(base_url: str, path: str, skip: int = 0, take: int = PAGE_SIZE) -
     return f"{base}/{path.lstrip('/')}?{qs}"
 
 
-def _get(url: str, api_key: str, retries: int = 3):
+def _get(url: str, api_key: str, retries: int = 3, trusted: bool = False):
     req = urllib.request.Request(url, headers={"X-API-KEY": api_key})
     for attempt in range(retries):
         try:
             time.sleep(0.3)
-            with urllib.request.urlopen(req, timeout=30) as r:
+            with open_url(req, trusted=trusted) as r:
                 return json.loads(r.read())
         except urllib.error.HTTPError as e:
             if e.code == 429:
                 wait = 10 * (attempt + 1)
                 logger.warning(f"FaciliWorks rate limited - waiting {wait}s (attempt {attempt+1}/{retries})")
                 time.sleep(wait)
-            elif e.code == 401:
-                raise RuntimeError("Invalid API key — FaciliWorks returned 401 Unauthorized.")
+            elif e.code in (401, 403):
+                raise CredentialError(f"FaciliWorks rejected the API key ({e.code}).")
             else:
                 body = e.read().decode(errors="replace")[:200]
                 raise RuntimeError(f"FaciliWorks HTTP {e.code}: {body}")
@@ -95,13 +96,13 @@ def _get(url: str, api_key: str, retries: int = 3):
     return None
 
 
-def fetch_all_fw(path: str, api_key: str, base_url: str) -> list:
+def fetch_all_fw(path: str, api_key: str, base_url: str, trusted: bool = False) -> list:
     """Paginate through all records for a FaciliWorks endpoint."""
     results = []
     skip = 0
     while True:
         url = _build_url(base_url, path, skip=skip, take=PAGE_SIZE)
-        data = _get(url, api_key)
+        data = _get(url, api_key, trusted=trusted)
         if not data:
             break
         page = data.get("data", [])
@@ -300,7 +301,7 @@ def upsert_work_orders(rows: list, location_id: int = 1) -> tuple[int, int]:
                 labor_hours_scheduled, labor_hours_actual, downtime_hours,
                 reactive_followup, priority, due_date, location_id
             ) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
-            ON CONFLICT (work_order_id) DO UPDATE SET
+            ON CONFLICT (location_id, work_order_id) DO UPDATE SET
                 asset_id              = EXCLUDED.asset_id,
                 site                  = EXCLUDED.site,
                 type                  = EXCLUDED.type,
@@ -469,7 +470,7 @@ def push_pm_as_work_order(suggestion: dict, base_url: str, api_key: str) -> str:
         headers={"X-API-KEY": api_key, "Content-Type": "application/json"},
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=30) as r:
+    with open_url(req) as r:
         result = json.loads(r.read())
 
     return str(result.get("woNumber") or result.get("maintenanceKey") or result.get("id") or "")

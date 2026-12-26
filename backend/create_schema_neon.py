@@ -64,7 +64,7 @@ CREATE TABLE IF NOT EXISTS invite_codes (
 -- ── Work orders (operational data synced from CMMS) ────────────────────────
 
 CREATE TABLE IF NOT EXISTS work_orders (
-    work_order_id         BIGINT PRIMARY KEY,
+    work_order_id         BIGINT NOT NULL,
     asset_id              TEXT,
     site                  TEXT,
     type                  TEXT,
@@ -80,7 +80,8 @@ CREATE TABLE IF NOT EXISTS work_orders (
     reactive_followup     INTEGER,
     priority              TEXT,
     due_date              DATE,
-    location_id           INTEGER REFERENCES locations(id)
+    location_id           INTEGER REFERENCES locations(id),
+    PRIMARY KEY (location_id, work_order_id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_wo_asset     ON work_orders(asset_id);
