@@ -339,7 +339,9 @@ export default function Overview({ dateRange }) {
           ts: Date.now(),
           data: results.map(r => r.data),
         }));
-      } catch (_) {}
+      } catch {
+        // the cache is optional
+      }
     } catch (err) {
       if (!background) setError(err.message);
     } finally {
@@ -364,9 +366,12 @@ export default function Overview({ dateRange }) {
           return;
         }
       }
-    } catch (_) {}
+    } catch {
+      // a bad cache entry is ignored
+    }
 
     load(false);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional
   }, [dateRange, hasApiKey, syncVersion]);
 
   if (!hasApiKey) return (
@@ -391,7 +396,6 @@ export default function Overview({ dateRange }) {
     );
   }
 
-  const summary = dashboardData?.summary || {};
   const insights = dashboardData?.latest_insights || [];
 
   const filteredSummary = {
@@ -408,15 +412,6 @@ export default function Overview({ dateRange }) {
         return d >= cutoff;
       })
     : insights;
-
-  const riskDistData = Object.entries(
-    failurePredictions.reduce((acc, p) => {
-      acc[p.risk_level] = (acc[p.risk_level] || 0) + 1;
-      return acc;
-    }, {})
-  )
-    .map(([name, value]) => ({ name, value }))
-    .sort((a, b) => ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].indexOf(a.name) - ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].indexOf(b.name));
 
   const exportInsightsCSV = () => {
     const headers = ['title', 'description', 'impact_level', 'confidence_score', 'insight_type', 'insight_date'];

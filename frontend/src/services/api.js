@@ -41,10 +41,4 @@ export const getWorkOrders = {
   stats: (params) => api.get('/work-orders/stats', { params }),
 };
 
-// Settings endpoints
-export const getSettings = {
-  pushToFaciliWorks: (suggestionId, locationId) =>
-    api.post('/settings/faciliworks-push-wo', { suggestion_id: suggestionId, location_id: locationId }),
-};
-
 export default api;

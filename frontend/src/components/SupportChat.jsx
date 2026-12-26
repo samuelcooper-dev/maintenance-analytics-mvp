@@ -1,15 +1,14 @@
 import { useState, useEffect, useRef } from 'react';
 import { MessageSquare, Maximize2, Minimize2, X, Send, ChevronDown } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import api from '../services/api';
 
 // Call this from anywhere to pop the widget open
+// eslint-disable-next-line react-refresh/only-export-components -- intentional
 export function openSupportChat(prefill = '') {
   window.dispatchEvent(new CustomEvent('open-support-chat', { detail: { prefill } }));
 }
 
-const GREETING_DEFAULT = "Hi! I'm the TrueSignal support team. Send us a message and we'll get back to you within one business day.";
-const GREETING_DEMO = "You're exploring the TrueSignal demo. Try sending a message below to see how our support experience works!";
+const GREETING = "This is a demo of the support chat. Messages are not sent or stored.";
 
 export default function SupportChat() {
   const { user, isDemo } = useAuth();
@@ -54,13 +53,7 @@ export default function SupportChat() {
     setSending(true);
     setError(null);
     try {
-      await api.post('/support/message', {
-        name: name.trim(),
-        email: email.trim(),
-        subject: subject.trim() || 'Support request',
-        message: message.trim(),
-        is_demo: isDemo,
-      });
+      // Demo: the message is not sent or stored anywhere
       setSent(true);
       setMessage('');
       setSubject('');
@@ -146,7 +139,7 @@ export default function SupportChat() {
             <MessageSquare className="w-3.5 h-3.5 text-indigo-400" />
           </div>
           <div className="bg-slate-800/80 border border-slate-700/40 rounded-xl rounded-tl-sm px-3.5 py-2.5 max-w-[85%]">
-            <p className="text-xs text-slate-300 leading-relaxed">{isDemo ? GREETING_DEMO : GREETING_DEFAULT}</p>
+            <p className="text-xs text-slate-300 leading-relaxed">{GREETING}</p>
           </div>
         </div>
 

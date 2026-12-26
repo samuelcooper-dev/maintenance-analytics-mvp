@@ -304,7 +304,7 @@ async def get_pm_optimization_suggestions_endpoint(
     ),
     status: str = Query(
         "pending",
-        pattern="^(pending|accepted|rejected|implemented)$",
+        pattern="^(all|pending|accepted|rejected|implemented)$",
         description="Filter by suggestion status"
     ),
     min_savings: Optional[float] = Query(
@@ -338,7 +338,7 @@ async def get_pm_optimization_suggestions_endpoint(
         filters, params = ["1=1"], []
         if location_id  is not None: filters.append("location_id = %s");             params.append(location_id)
         if asset_id:                 filters.append("asset_id = %s");                params.append(asset_id)
-        if status:                   filters.append("status = %s");                  params.append(status)
+        if status and status != "all": filters.append("status = %s");                  params.append(status)
         if min_savings is not None:  filters.append("estimated_cost_savings >= %s"); params.append(min_savings)
         if days:                     filters.append("suggestion_date >= %s");        params.append((datetime.now() - timedelta(days=days)).date())
 

@@ -6,15 +6,12 @@ import Nav from './components/Nav';
 import Landing from './pages/Landing';
 import Overview from './pages/Overview';
 import SupportChat from './components/SupportChat';
-import OnboardingBanner from './components/OnboardingBanner';
-import TrialBanner from './components/TrialBanner';
 import './App.css';
 
 const AssetHealth     = lazy(() => import('./pages/AssetHealth'));
 const PMPlanner       = lazy(() => import('./pages/PMPlanner'));
 const Help            = lazy(() => import('./pages/Help'));
 const Settings        = lazy(() => import('./pages/Settings'));
-const Upgrade         = lazy(() => import('./pages/Upgrade'));
 
 function PageFallback() {
   return (
@@ -63,7 +60,6 @@ function TrueSignalLogo() {
 
 function Header({ dateRange, setDateRange }) {
   const { pathname } = useLocation();
-  const { user, logout } = useAuth();
   const isRealtime = REALTIME_PATHS.includes(pathname);
 
   return (
@@ -105,16 +101,6 @@ function Header({ dateRange, setDateRange }) {
           )}
           <div className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse ml-3" />
           <span className="text-xs text-emerald-300 font-medium">Live</span>
-          {user && (
-            <>
-              <span className="text-slate-600 ml-2">|</span>
-              <span className="text-xs text-slate-400 ml-1">{user.name}</span>
-              <button onClick={logout}
-                className="text-xs text-slate-500 hover:text-slate-300 ml-1 transition-colors">
-                Sign out
-              </button>
-            </>
-          )}
         </div>
       </div>
     </header>
@@ -131,6 +117,7 @@ function AutoDemoRoute({ children }) {
   useEffect(() => {
     if (!loading && !user && !demoLoading && !hasAttemptedLogin.current) {
       hasAttemptedLogin.current = true;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional
       setDemoLoading(true);
       loginAsDemo()
         .then(() => {
@@ -168,8 +155,6 @@ function Dashboard() {
     <div className="h-screen flex flex-col bg-slate-950 overflow-hidden">
       <Header dateRange={dateRange} setDateRange={setDateRange} />
       <Nav basePath="/dashboard" />
-      <OnboardingBanner />
-      <TrialBanner />
       <div className="flex-1 overflow-hidden relative">
         <div className="pointer-events-none absolute top-0 left-0 right-0 h-10 z-10 bg-gradient-to-b from-slate-950 to-transparent" />
         <Suspense fallback={<PageFallback />}>
@@ -178,7 +163,6 @@ function Dashboard() {
             <Route path="/assets"      element={<AssetHealth />} />
             <Route path="/pm-planner"  element={<PMPlanner />} />
             <Route path="/help"        element={<Help />} />
-            <Route path="/upgrade"     element={<Upgrade />} />
             <Route path="/settings"    element={<OwnerAdminRoute><Settings /></OwnerAdminRoute>} />
             <Route path="*"            element={<Navigate to="/dashboard/" replace />} />
           </Routes>

@@ -14,11 +14,11 @@ const FAQS = [
       },
       {
         q: 'How do I connect my CMMS?',
-        a: 'FaciliWorks integration is coming soon. Once available, go to Settings, enter your FaciliWorks API key, and TrueSignal will sync your assets and work order history automatically.',
+        a: 'This demo is already connected to a mock FaciliWorks server. Use Run demo sync to watch data being fetched, mapped and scored.',
       },
       {
         q: 'What pages are in the app?',
-        a: 'Overview — fleet-level KPIs and recent activity. Asset Health — per-asset risk rings, Act Now list, and urgency histogram. PM Planner — AI-generated PM schedule recommendations you can accept and push to your CMMS. Settings — platform connection, team management, and alert preferences.',
+        a: 'Overview: fleet KPIs and recent activity. Asset Health: risk for each asset. PM Planner: schedule recommendations. Settings: the CMMS connection and alert rules.',
       },
       {
         q: 'Is my data secure?',
@@ -55,12 +55,12 @@ const FAQS = [
     color: 'sky',
     items: [
       {
-        q: 'When will FaciliWorks integration be available?',
-        a: 'FaciliWorks integration is actively in development and will be available soon. You\'ll be notified by email when it\'s ready to connect.',
+        q: 'Is FaciliWorks supported?',
+        a: 'The adapter is built and runs against a mock server that follows the FaciliWorks API. Connecting a real account is not offered in this demo.',
       },
       {
         q: 'What data will TrueSignal pull from FaciliWorks?',
-        a: 'TrueSignal will fetch your asset list and all work orders (corrective and preventive). It uses completion dates, WO types, and asset associations to build the risk model. It will not read or modify any other data.',
+        a: 'TrueSignal fetches your asset list and all work orders (corrective and preventive). It uses completion dates, WO types, and asset associations to build the risk model. It does not read or modify any other data.',
       },
       {
         q: 'Why are some assets missing?',
@@ -68,7 +68,7 @@ const FAQS = [
       },
       {
         q: 'Will TrueSignal write back to FaciliWorks?',
-        a: 'Yes — once connected, accepted PM suggestions in the PM Planner can be pushed directly to FaciliWorks as scheduled work orders with one click.',
+        a: 'The adapter can create work orders from PM suggestions. The demo is read-only, so nothing is sent.',
       },
     ],
   },
@@ -83,11 +83,11 @@ const FAQS = [
       },
       {
         q: 'What does accepting a PM suggestion do?',
-        a: 'Accepting marks the suggestion as approved and queues it for generation. Once FaciliWorks is connected, you\'ll be able to push accepted suggestions directly to your CMMS as scheduled PM work orders.',
+        a: 'It marks the suggestion as approved. In the demo the change lasts for your visit only.',
       },
       {
         q: 'How do alerts work?',
-        a: 'Alert thresholds are configured in Settings → Alerts. You can toggle alerts for events like a Critical asset being detected or PM compliance dropping below 70%. Email delivery will activate once email is configured for your account.',
+        a: 'Settings shows which alert rules would fire today. The demo does not send notifications.',
       },
       {
         q: 'Can I reject a suggestion and re-evaluate later?',

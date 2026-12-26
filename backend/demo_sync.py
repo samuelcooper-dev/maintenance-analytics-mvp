@@ -24,6 +24,7 @@ def run_demo_sync(base_url: str) -> dict:
     step("Fetch from CMMS", f"{len(assets)} assets, {len(cms)} corrective and {len(pms)} preventive records")
 
     asset_map = build_asset_map(assets)
+    names = {asset_map.get(a.get("equipmentMasterID")): a.get("description") for a in assets}
     mapped = [map_work_order(w, asset_map, kind) for kind, records in (("Corrective", cms), ("Preventive", pms))
               for w in records]
     rows = list({r["work_order_id"]: r for r in mapped if r}.values())
@@ -42,7 +43,7 @@ def run_demo_sync(base_url: str) -> dict:
     return {
         "steps": steps,
         "risk": {level: int(counts.get(level, 0)) for level in ("CRITICAL", "HIGH", "MEDIUM", "LOW")},
-        "top": [{"asset_id": r["asset_id"], "risk_level": r["risk_level"],
+        "top": [{"asset_id": names.get(r["asset_id"]) or r["asset_id"], "risk_level": r["risk_level"],
                  "probability": float(r["failure_probability"])}
                 for r in predictions.head(5).to_dict("records")],
         "saved": False,

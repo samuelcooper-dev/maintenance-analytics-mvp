@@ -346,7 +346,7 @@ export default function Landing() {
       await loginAsDemo();
       clearTimeout(slowTimer);
       navigate('/dashboard/');
-    } catch (err) {
+    } catch {
       clearTimeout(slowTimer);
       setDemoError('Server is warming up — please try again in 10 seconds.');
       setDemoLoading(false);

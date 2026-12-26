@@ -133,7 +133,7 @@ function AssetHealthSkeleton() {
   );
 }
 
-export default function AssetHealth({ dateRange }) {
+export default function AssetHealth() {
   const { hasApiKey, locationId, syncVersion } = useAuth();
   const [loading, setLoading]     = useState(true);
   const [error, setError]         = useState(null);
@@ -168,6 +168,7 @@ export default function AssetHealth({ dateRange }) {
   // Asset Health is a current-state view — ignore the date range filter.
   // We fetch ALL predictions and deduplicate to the most recent per asset,
   // so the total count is stable and reflects the full monitored fleet.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional
   useEffect(() => { if (hasApiKey) load(); }, [hasApiKey, syncVersion]);
 
   if (!hasApiKey) return (

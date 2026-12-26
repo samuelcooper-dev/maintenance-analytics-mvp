@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
+import { createContext, useContext, useState, useEffect } from 'react';
 import api from '../services/api';
 
 const AuthContext = createContext(null);
@@ -11,10 +11,7 @@ export function AuthProvider({ children }) {
   const [role, setRole]               = useState(null);
   const [plan, setPlan]               = useState(null);
   const [trialDaysLeft, setTrialDaysLeft] = useState(null);
-  const [syncing, setSyncing]         = useState(false);
-  const [lastSynced, setLastSynced]   = useState(null);
   const [syncVersion, setSyncVersion] = useState(0);
-  const didInitialSync                = useRef(false);
 
   const extractLocation = (userData) => {
     const loc = userData?.locations?.[0];
@@ -33,23 +30,10 @@ export function AuthProvider({ children }) {
     }
   };
 
-  const triggerSync = useCallback(async (locId) => {
-    if (syncing) return;
-    setSyncing(true);
-    try {
-      const id = locId || locationId;
-      if (!id) return;
-      await api.post(`/settings/maintainx-sync?location_id=${id}`, null, { timeout: 120000 });
-      setLastSynced(new Date());
-      setSyncVersion(v => v + 1);
-    } catch { /* silently ignore */ } finally {
-      setSyncing(false);
-    }
-  }, [syncing, locationId]);
-
   // On mount, validate stored token
   useEffect(() => {
     const token = localStorage.getItem('ts_token');
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional
     if (!token) { setLoading(false); return; }
     api.defaults.headers.common['Authorization'] = `Bearer ${token}`;
     api.get('/auth/me')
@@ -75,27 +59,6 @@ export function AuthProvider({ children }) {
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, []);
 
-  const login = async (email, password) => {
-    const res = await api.post('/auth/login', { email, password });
-    localStorage.setItem('ts_token', res.data.token);
-    api.defaults.headers.common['Authorization'] = `Bearer ${res.data.token}`;
-    setUser(res.data.user);
-    extractLocation(res.data.user);
-    return res.data.user;
-  };
-
-  const signup = async (name, email, password, { orgName, inviteCode } = {}) => {
-    const body = { name, email, password };
-    if (inviteCode) body.invite_code = inviteCode;
-    else if (orgName) body.org_name = orgName;
-    const res = await api.post('/auth/signup', body);
-    localStorage.setItem('ts_token', res.data.token);
-    api.defaults.headers.common['Authorization'] = `Bearer ${res.data.token}`;
-    setUser(res.data.user);
-    extractLocation(res.data.user);
-    return res.data.user;
-  };
-
   const loginAsDemo = async () => {
     const res = await api.post('/auth/demo', null, { timeout: 90000 });
     localStorage.setItem('ts_token', res.data.token);
@@ -103,19 +66,6 @@ export function AuthProvider({ children }) {
     setUser(res.data.user);
     extractLocation(res.data.user);
     return res.data.user;
-  };
-
-  const logout = () => {
-    localStorage.removeItem('ts_token');
-    localStorage.removeItem('ts_overview_cache');
-    delete api.defaults.headers.common['Authorization'];
-    setUser(null);
-    setLocationId(null);
-    setHasApiKey(false);
-    setRole(null);
-    setPlan(null);
-    setTrialDaysLeft(null);
-    didInitialSync.current = false;
   };
 
   const refreshLocation = async () => {
@@ -128,20 +78,19 @@ export function AuthProvider({ children }) {
 
   const isOwnerOrAdmin = role === 'owner' || role === 'admin';
   const isDemo = locationId === 3;
-  const trialActive = plan === 'trial' && trialDaysLeft !== null && trialDaysLeft > 0;
-  const trialExpired = plan === 'trial' && trialDaysLeft !== null && trialDaysLeft <= 0;
 
   return (
     <AuthContext.Provider value={{
-      user, loading, login, signup, logout, loginAsDemo,
+      user, loading, loginAsDemo,
       locationId, hasApiKey, refreshLocation,
       role, isOwnerOrAdmin, isDemo,
-      plan, trialDaysLeft, trialActive, trialExpired,
-      syncing, lastSynced, syncVersion, triggerSync,
+      plan, trialDaysLeft,
+      syncVersion,
     }}>
       {children}
     </AuthContext.Provider>
   );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components -- intentional
 export const useAuth = () => useContext(AuthContext);

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { getPredictions, getSettings } from '../services/api';
+import { getPredictions } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import GatedView from '../components/GatedView';
 import { AlertCircle, ChevronRight, Zap } from 'lucide-react';
@@ -107,8 +107,6 @@ export default function PMPlanner() {
   const [error, setError] = useState(null);
   const [selected, setSelected] = useState(null);
   const [updating, setUpdating] = useState(false);
-  const [pushing, setPushing] = useState(false);
-  const [pushResult, setPushResult] = useState(null); // { woId, error }
   const [statusFilter, setStatusFilter] = useState('all');
 
   const load = async () => {
@@ -116,7 +114,7 @@ export default function PMPlanner() {
       setLoading(true);
       setError(null);
       const locParam = locationId ? { location_id: locationId } : {};
-      const res = await getPredictions.pmOptimization({ limit: 200, status: undefined, ...locParam });
+      const res = await getPredictions.pmOptimization({ limit: 200, status: 'all', ...locParam });
       setSuggestions(res.data || []);
     } catch (err) {
       setError(err.message);
@@ -125,6 +123,7 @@ export default function PMPlanner() {
     }
   };
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional
   useEffect(() => { if (hasApiKey) load(); }, [hasApiKey, locationId, syncVersion]);
 
   if (!hasApiKey) return (
@@ -182,24 +181,6 @@ export default function PMPlanner() {
     }
   };
 
-  const pushToFaciliWorks = async (id) => {
-    setPushing(true);
-    setPushResult(null);
-    try {
-      const res = await getSettings.pushToFaciliWorks(id, locationId);
-      const woId = res.data?.wo_id;
-      setSuggestions(prev => prev.map(s => s.id === id ? { ...s, status: 'implemented' } : s));
-      setPushResult({ woId });
-      setTimeout(() => setPushResult(null), 5000);
-    } catch (err) {
-      const msg = err.response?.data?.detail || err.message || 'Push failed';
-      setPushResult({ error: msg });
-      setTimeout(() => setPushResult(null), 6000);
-    } finally {
-      setPushing(false);
-    }
-  };
-
   return (
     <div className="w-full h-full flex flex-col px-4 py-4 overflow-hidden">
 
@@ -210,12 +191,6 @@ export default function PMPlanner() {
             <h1 className="text-lg font-semibold text-white">PM Planner</h1>
             <p className="text-xs text-slate-500 mt-0.5">Review AI-generated maintenance schedule recommendations</p>
           </div>
-          {pushResult?.woId && (
-            <span className="text-xs text-emerald-400 font-medium">Created: {pushResult.woId}</span>
-          )}
-          {pushResult?.error && (
-            <span className="text-xs text-red-400">{pushResult.error}</span>
-          )}
         </div>
 
         <div className="grid grid-cols-3 gap-3">
@@ -353,6 +328,7 @@ export default function PMPlanner() {
 
               {/* Actions */}
               <div className="mt-auto space-y-2 pt-2 border-t border-slate-700/40">
+                <p className="text-[11px] text-slate-500">Demo: changes are not saved or sent to FaciliWorks.</p>
                 {selectedItem.status === 'implemented' ? (
                   <div className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-indigo-900/30 border border-indigo-500/20 text-indigo-400 text-xs font-medium rounded-lg">
                     <Zap className="w-3 h-3" />
@@ -361,12 +337,12 @@ export default function PMPlanner() {
                 ) : (
                   <>
                     <button
-                      onClick={() => pushToFaciliWorks(selectedItem.id)}
-                      disabled={pushing}
+                      onClick={() => updateStatus(selectedItem.id, 'accepted')}
+                      disabled={updating || selectedItem.status === 'accepted'}
                       className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium rounded-lg transition-colors disabled:opacity-50"
                     >
                       <Zap className="w-3 h-3" />
-                      {pushing ? 'Sending to FaciliWorks…' : 'Implement in FaciliWorks'}
+                      {selectedItem.status === 'accepted' ? 'Accepted' : 'Accept suggestion'}
                     </button>
                     {selectedItem.status !== 'rejected' && (
                       <button
