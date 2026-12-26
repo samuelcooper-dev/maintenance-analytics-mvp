@@ -1,12 +1,13 @@
 """
 Prediction storage module — persists prediction results to Neon (PostgreSQL).
 """
+from __future__ import annotations
+
 
 import psycopg2
 import psycopg2.extras
 from typing import Optional, Dict, Any
 from datetime import datetime
-import pandas as pd
 
 from .neon import get_conn
 
@@ -16,6 +17,7 @@ class PredictionStorageError(Exception):
 
 
 def _prepare_prediction_data(df: pd.DataFrame) -> pd.DataFrame:
+    import pandas as pd  # loaded on first use, to start faster
     df_copy = df.copy()
     for col in df_copy.columns:
         if pd.api.types.is_datetime64_any_dtype(df_copy[col]):
@@ -216,6 +218,7 @@ def retrieve_failure_predictions(
     limit: int = 100,
     location_id: Optional[int] = None,
 ) -> pd.DataFrame:
+    import pandas as pd  # loaded on first use, to start faster
     try:
         conn = get_conn()
         query = "SELECT * FROM asset_failure_predictions WHERE 1=1"
@@ -259,6 +262,7 @@ def retrieve_pm_optimization_suggestions(
     limit: int = 100,
     location_id: Optional[int] = None,
 ) -> pd.DataFrame:
+    import pandas as pd  # loaded on first use, to start faster
     try:
         conn = get_conn()
         query = "SELECT * FROM pm_optimization_suggestions WHERE 1=1"
@@ -301,6 +305,7 @@ def retrieve_maintenance_insights(
     limit: int = 100,
     location_id: Optional[int] = None,
 ) -> pd.DataFrame:
+    import pandas as pd  # loaded on first use, to start faster
     try:
         conn = get_conn()
         query = "SELECT * FROM maintenance_insights WHERE 1=1"
@@ -380,6 +385,7 @@ def update_suggestion_status(suggestion_id: int, new_status: str, location_id: i
 
 
 def delete_old_predictions(days_to_keep: int = 90) -> Dict[str, int]:
+    import pandas as pd  # loaded on first use, to start faster
     cutoff_date = (datetime.now() - pd.Timedelta(days=days_to_keep)).strftime('%Y-%m-%d')
 
     try:

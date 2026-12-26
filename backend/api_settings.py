@@ -34,11 +34,15 @@ from .adapter_faciliworks import (
     push_pm_as_work_order,
 )
 from .neon import get_conn
-from .pipeline import run_pipeline
 from .api_alerts import check_and_fire_alerts
 
 router = APIRouter(prefix="/settings", tags=["Settings"])
 bearer = HTTPBearer()
+
+
+def run_pipeline(**kwargs):
+    from .pipeline import run_pipeline as run  # pulls in pandas, so load on first sync
+    return run(**kwargs)
 
 
 def _require_not_viewer(user_id: int, loc_id: int):

@@ -6,13 +6,12 @@ Set RESEND_API_KEY and EMAIL_FROM in .env.
 """
 
 import os
-import resend
 from dotenv import load_dotenv
 from .logger import logger
 
 load_dotenv()
 
-resend.api_key = os.environ.get("RESEND_API_KEY", "")
+RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "")
 FROM_ADDRESS = os.environ.get("EMAIL_FROM", "onboarding@resend.dev")
 APP_NAME = "TrueSignal"
 APP_URL = os.environ.get("APP_URL", "http://localhost:5173")
@@ -20,10 +19,12 @@ APP_URL = os.environ.get("APP_URL", "http://localhost:5173")
 
 def _send(to: str, subject: str, html: str) -> bool:
     """Send an email. Returns True on success, False on failure."""
-    if not resend.api_key:
+    if not RESEND_API_KEY:
         logger.warning(f"RESEND_API_KEY not set - skipping email to {to}")
         return False
     try:
+        import resend  # loaded on first email, to start faster
+        resend.api_key = RESEND_API_KEY
         resend.Emails.send({
             "from": f"{APP_NAME} <{FROM_ADDRESS}>",
             "to": [to],
