@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Fragment } from 'react';
 import { getPredictions } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import GatedView from '../components/GatedView';
@@ -31,38 +31,60 @@ function FreqArrow({ from, to }) {
   );
 }
 
-function StatCard({ label, value, color }) {
-  const colors = {
-    amber:   'text-amber-400',
-    emerald: 'text-emerald-400',
-    indigo:  'text-indigo-400',
-    slate:   'text-slate-400',
-  };
+// Demo choices live in this browser tab only, so they survive page changes
+const DEMO_KEY = 'ts_demo_pm_status';
+
+function readDemoStatuses() {
+  try {
+    return JSON.parse(sessionStorage.getItem(DEMO_KEY)) || {};
+  } catch {
+    return {};
+  }
+}
+
+function saveDemoStatus(id, status) {
+  try {
+    sessionStorage.setItem(DEMO_KEY, JSON.stringify({ ...readDemoStatuses(), [id]: status }));
+  } catch {
+    // without storage the choice lasts until the page changes
+  }
+}
+
+const STAGES = [
+  { key: 'pending',     label: 'Pending',     color: 'text-amber-400'   },
+  { key: 'accepted',    label: 'Accepted',    color: 'text-emerald-400' },
+  { key: 'implemented', label: 'Implemented', color: 'text-indigo-400'  },
+];
+const REJECTED = { key: 'rejected', label: 'Rejected', color: 'text-red-400' };
+const ALL = { key: 'all', label: 'All', color: 'text-white' };
+
+function StageTab({ stage, value, active, onClick }) {
   return (
-    <div className="bg-slate-900/80 border border-slate-700/50 rounded-xl p-4">
-      <p className="text-xs text-slate-500 uppercase tracking-wide mb-1">{label}</p>
-      <p className={`text-3xl font-bold ${colors[color]}`}>{value}</p>
-    </div>
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={`flex-1 min-w-0 text-left border rounded-xl p-4 transition-colors ${
+        active ? 'bg-indigo-950/40 border-indigo-500' : 'bg-slate-900/80 border-slate-700/50 hover:border-slate-500'
+      }`}
+    >
+      <span className="block text-xs text-slate-400 uppercase tracking-wide mb-1 truncate">{stage.label}</span>
+      <span className={`block text-3xl font-bold ${stage.color}`}>{value}</span>
+    </button>
   );
 }
 
 function PMPlannerSkeleton() {
-  const statColors = ['#fbbf24', '#6366f1', '#64748b'];
+  const statColors = ['#fbbf24', '#34d399', '#6366f1', '#f87171', '#64748b'];
   return (
     <div className="w-full h-full px-4 py-4 space-y-4 overflow-hidden">
       {/* Stat cards */}
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-5 gap-3">
         {statColors.map((c, i) => (
           <div key={i} className="bg-slate-800 rounded-xl h-20 border border-slate-700/50 p-4">
             <div className="w-1/2 h-2 bg-slate-700 rounded mb-2" />
             <div className="h-7 w-10 rounded" style={{ background: c, opacity: 0.3 }} />
           </div>
-        ))}
-      </div>
-      {/* Filter tabs */}
-      <div className="flex gap-2">
-        {[...Array(5)].map((_, i) => (
-          <div key={i} className="h-6 w-16 bg-slate-800 rounded-full border border-slate-700/50" />
         ))}
       </div>
       {/* Two-col layout */}
@@ -107,7 +129,8 @@ export default function PMPlanner() {
   const [error, setError] = useState(null);
   const [selected, setSelected] = useState(null);
   const [updating, setUpdating] = useState(false);
-  const [statusFilter, setStatusFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('pending');
+  const [notice, setNotice] = useState(null);
 
   const load = async () => {
     try {
@@ -115,7 +138,8 @@ export default function PMPlanner() {
       setError(null);
       const locParam = locationId ? { location_id: locationId } : {};
       const res = await getPredictions.pmOptimization({ limit: 200, status: 'all', ...locParam });
-      setSuggestions(res.data || []);
+      const demo = readDemoStatuses();
+      setSuggestions((res.data || []).map(s => (demo[s.id] ? { ...s, status: demo[s.id] } : s)));
     } catch (err) {
       setError(err.message);
     } finally {
@@ -125,6 +149,12 @@ export default function PMPlanner() {
 
   // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional
   useEffect(() => { if (hasApiKey) load(); }, [hasApiKey, locationId, syncVersion]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), 6000);
+    return () => clearTimeout(timer);
+  }, [notice]);
 
   if (!hasApiKey) return (
     <GatedView
@@ -163,23 +193,38 @@ export default function PMPlanner() {
 
   const selectedItem = selected != null ? suggestions.find(s => s.id === selected) : null;
 
+  const applyStatus = (id, status) => {
+    const item = suggestions.find(s => s.id === id);
+    setSuggestions(prev => prev.map(s => s.id === id ? { ...s, status } : s));
+    setSelected(null);
+    setNotice({ id, status, previous: item.status, asset: item.asset_id });
+  };
+
   const updateStatus = async (id, status) => {
     setUpdating(true);
     try {
       await getPredictions.updateSuggestionStatus(id, status);
-      setSuggestions(prev => prev.map(s => s.id === id ? { ...s, status } : s));
-      if (selectedItem?.id === id) setSelected(null);
+      applyStatus(id, status);
     } catch (err) {
-      // The demo is read-only: show the change for this visit without saving it
+      // The demo is read-only: keep the change in this tab without saving it
       if (err.response?.status === 403) {
-        setSuggestions(prev => prev.map(s => s.id === id ? { ...s, status } : s));
-        if (selectedItem?.id === id) setSelected(null);
+        saveDemoStatus(id, status);
+        applyStatus(id, status);
       }
       // otherwise silently fail — user can retry
     } finally {
       setUpdating(false);
     }
   };
+
+  const tab = (stage) => (
+    <StageTab
+      stage={stage}
+      value={stage.key === 'all' ? suggestions.length : counts[stage.key]}
+      active={statusFilter === stage.key}
+      onClick={() => { setStatusFilter(stage.key); setSelected(null); }}
+    />
+  );
 
   return (
     <div className="w-full h-full flex flex-col px-4 py-4 overflow-hidden">
@@ -193,28 +238,17 @@ export default function PMPlanner() {
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-3">
-          <StatCard label="Pending review" value={counts.pending}     color="amber"   />
-          <StatCard label="Implemented"     value={counts.implemented} color="indigo"  />
-          <StatCard label="Rejected"        value={counts.rejected}    color="slate"   />
+        <div className="flex items-stretch gap-2">
+          {STAGES.map((stage, i) => (
+            <Fragment key={stage.key}>
+              {i > 0 && <ChevronRight className="w-4 h-4 self-center flex-shrink-0 text-slate-600" />}
+              {tab(stage)}
+            </Fragment>
+          ))}
+          <div className="w-px bg-slate-700/60 mx-2" />
+          {tab(REJECTED)}
+          {tab(ALL)}
         </div>
-      </div>
-
-      {/* Filter tabs */}
-      <div className="flex gap-2 mb-3 flex-shrink-0">
-        {['all', 'pending', 'implemented', 'rejected'].map(f => (
-          <button
-            key={f}
-            onClick={() => setStatusFilter(f)}
-            className={`px-3 py-1 rounded-full text-xs font-medium transition-colors capitalize ${
-              statusFilter === f
-                ? 'bg-indigo-600 text-white'
-                : 'bg-slate-800 text-slate-400 hover:text-white'
-            }`}
-          >
-            {f === 'all' ? `All (${suggestions.length})` : f}
-          </button>
-        ))}
       </div>
 
       {/* Two-panel layout */}
@@ -353,11 +387,11 @@ export default function PMPlanner() {
                         Reject
                       </button>
                     )}
-                    {selectedItem.status === 'rejected' && (
+                    {selectedItem.status !== 'pending' && (
                       <button
                         onClick={() => updateStatus(selectedItem.id, 'pending')}
                         disabled={updating}
-                        className="w-full px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-500 text-xs rounded-lg transition-colors disabled:opacity-50"
+                        className="w-full px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-400 text-xs rounded-lg transition-colors disabled:opacity-50"
                       >
                         Reset to pending
                       </button>
@@ -371,6 +405,20 @@ export default function PMPlanner() {
         </div>
 
       </div>
+
+      {notice && (
+        <div role="status" className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-4 bg-slate-800 border border-slate-600 rounded-lg px-4 py-2.5 shadow-2xl text-sm text-slate-200 whitespace-nowrap">
+          <span>{notice.asset} moved to <span className="capitalize font-semibold text-white">{notice.status}</span></span>
+          <button
+            type="button"
+            disabled={updating}
+            onClick={async () => { await updateStatus(notice.id, notice.previous); setNotice(null); }}
+            className="text-indigo-400 hover:text-indigo-300 font-medium"
+          >
+            Undo
+          </button>
+        </div>
+      )}
     </div>
   );
 }
